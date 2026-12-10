@@ -1,0 +1,9 @@
+{
+  "name": "tilt-ball",
+  "version": "1.0.0",
+  "private": true,
+  "description": "重力感应滚球小游戏",
+  "dependencies": {
+    "@tencent-ai/workbuddy-analytics": "latest"
+  }
+}

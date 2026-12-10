@@ -1,0 +1,98 @@
+<view class="page">
+  <view class="topbar">
+    <view class="brand">
+      <view class="brand-dot"></view>
+      <text class="brand-name">重力滚球</text>
+    </view>
+    <text class="topbar-sub">倾斜手机，让小球滚到终点</text>
+  </view>
+
+  <view class="level-tabs">
+    <view
+      wx:for="{{levelTabs}}"
+      wx:key="key"
+      class="level-tab {{item.active ? 'level-tab-active' : ''}} {{item.unlocked ? '' : 'level-tab-locked'}}"
+      data-index="{{item.index}}"
+      bindtap="selectLevel"
+    >
+      <text>{{item.index + 1}}</text>
+    </view>
+  </view>
+
+  <view class="hud">
+    <view class="hud-item">
+      <text class="hud-label">关卡</text>
+      <text class="hud-value">{{levelName}}</text>
+    </view>
+    <view class="hud-item">
+      <text class="hud-label">用时</text>
+      <text class="hud-value">{{timeText}}</text>
+    </view>
+    <view class="hud-item">
+      <text class="hud-label">倾斜</text>
+      <text class="hud-value hud-value-small">{{tiltText}}</text>
+    </view>
+    <view class="hud-item">
+      <text class="hud-label">检查点</text>
+      <text class="hud-value">{{checkpointText}}</text>
+    </view>
+  </view>
+
+  <view class="sensor-bar {{sensorUnavailable ? 'sensor-bar-warn' : ''}}">
+    <text class="sensor-dot {{sensorUnavailable ? 'sensor-dot-warn' : ''}}"></text>
+    <text>传感器：{{sensorText}}</text>
+    <text class="sensor-divider">｜</text>
+    <text>倾斜：{{tiltText}}</text>
+  </view>
+
+  <view class="sensor-notice" wx:if="{{sensorUnavailable}}">
+    <text class="sensor-notice-icon">!</text>
+    <view class="sensor-notice-body">
+      <text class="sensor-notice-title">当前环境没有重力感应器</text>
+      <text class="sensor-notice-desc">无法用倾斜控制小球。请用下方方向键，或直接在棋盘上按住并拖动；玩法和关卡完全一样。</text>
+    </view>
+  </view>
+
+  <view class="canvas-wrap">
+    <canvas
+      type="2d"
+      id="gameCanvas"
+      class="game-canvas"
+      bindtouchstart="onCanvasTouchStart"
+      bindtouchmove="onCanvasTouchMove"
+      bindtouchend="onCanvasTouchEnd"
+      bindtouchcancel="onCanvasTouchEnd"
+    ></canvas>
+
+    <view class="overlay" wx:if="{{status !== 'running'}}">
+      <view class="overlay-card">
+        <text class="overlay-kicker">{{overlayKicker}}</text>
+        <text class="overlay-title">{{overlayTitle}}</text>
+        <text class="overlay-desc">{{overlayDesc}}</text>
+        <button class="primary-button" bindtap="handlePrimaryAction">{{primaryText}}</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="tip">
+    <text class="tip-icon">i</text>
+    <text class="tip-text">{{hint}}</text>
+  </view>
+
+  <view class="control-row">
+    <view class="dpad">
+      <button class="pad-btn pad-up" data-x="0" data-y="-1" bindtouchstart="onPadStart" bindtouchend="onPadEnd" bindtouchcancel="onPadEnd">↑</button>
+      <button class="pad-btn pad-left" data-x="-1" data-y="0" bindtouchstart="onPadStart" bindtouchend="onPadEnd" bindtouchcancel="onPadEnd">←</button>
+      <button class="pad-btn pad-down" data-x="0" data-y="1" bindtouchstart="onPadStart" bindtouchend="onPadEnd" bindtouchcancel="onPadEnd">↓</button>
+      <button class="pad-btn pad-right" data-x="1" data-y="0" bindtouchstart="onPadStart" bindtouchend="onPadEnd" bindtouchcancel="onPadEnd">→</button>
+    </view>
+
+    <view class="side-actions">
+      <button class="action-btn" bindtap="calibrate">校准水平</button>
+      <button class="action-btn" bindtap="toggleInvert">{{invertLabel}}</button>
+      <button class="action-btn" bindtap="restart">重新开始</button>
+    </view>
+  </view>
+
+  <text class="fallback-note">无重力传感器时，可拖动棋盘或用方向键控制</text>
+</view>
