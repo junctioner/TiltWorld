@@ -106,6 +106,7 @@ module.exports = {
   BALL_RADIUS: BALL_RADIUS,
   clamp: clamp,
   applyDeadzone: applyDeadzone,
+  isWall: isWall,
   canOccupy: canOccupy,
   stepBall: stepBall,
   distanceToCell: distanceToCell

@@ -6,6 +6,8 @@ var STORAGE_KEY = 'tiltBallProgressV1';
 var SENSITIVITY = 1.1;
 var DEAD_ZONE = 0.03;
 var CHECKPOINT_RADIUS = 0.42;
+// 低通滤波系数（0~1）：越小越平滑但响应越慢，越大越灵敏但越容易抖
+var SMOOTHING = 0.25;
 
 function formatTime(seconds) {
   if (!isFinite(seconds) || seconds < 0) {
@@ -17,6 +19,14 @@ function formatTime(seconds) {
 function toast(title) {
   try {
     wx.showToast({ title: title, icon: 'none', duration: 1200 });
+  } catch (_) {}
+}
+
+function keepScreenOn(on) {
+  try {
+    if (wx.setKeepScreenOn) {
+      wx.setKeepScreenOn({ keepScreenOn: !!on });
+    }
   } catch (_) {}
 }
 
@@ -86,9 +96,13 @@ Page({
       this._startSensors();
       this._startLoop();
     }
+    if (this._status === 'running') {
+      keepScreenOn(true);
+    }
   },
 
   onHide: function () {
+    keepScreenOn(false);
     this._stopSensors();
     this._clearSensorCheck();
     this._clearNotice();
@@ -96,6 +110,7 @@ Page({
   },
 
   onUnload: function () {
+    keepScreenOn(false);
     this._stopSensors();
     this._clearSensorCheck();
     this._clearNotice();
@@ -261,6 +276,9 @@ Page({
       };
     }
 
+    // 游戏进行中玩家不会触碰屏幕，需保持常亮；其他状态恢复系统默认
+    keepScreenOn(status === 'running');
+
     this._primaryAction = overlay.action;
     this.setData({
       status: status,
@@ -401,10 +419,18 @@ Page({
     const rx = Number(res.x) || 0;
     const ry = Number(res.y) || 0;
     const rz = Number(res.z) || 0;
+    // 指数平滑（低通滤波），过滤加速度计高频抖动；首个样本直接作为初值
+    if (!this._hasSensorData) {
+      this._rawTilt.x = rx;
+      this._rawTilt.y = ry;
+    } else {
+      this._rawTilt.x += (rx - this._rawTilt.x) * SMOOTHING;
+      this._rawTilt.y += (ry - this._rawTilt.y) * SMOOTHING;
+    }
     this._hasSensorData = true;
     this._markSensorAvailable();
-    this._rawTilt.x = rx;
-    this._rawTilt.y = ry;
+    const sx = this._rawTilt.x;
+    const sy = this._rawTilt.y;
 
     if (!this._scaleDetected) {
       const magnitude = Math.sqrt(rx * rx + ry * ry + rz * rz);
@@ -415,13 +441,13 @@ Page({
     }
 
     if (this._pendingCalibrate) {
-      this._bias = { x: rx, y: ry };
+      this._bias = { x: sx, y: sy };
       this._tilt = { x: 0, y: 0 };
       this._pendingCalibrate = false;
     }
 
-    let x = ((rx - this._bias.x) / this._accelScale) * SENSITIVITY;
-    let y = ((ry - this._bias.y) / this._accelScale) * SENSITIVITY;
+    let x = ((sx - this._bias.x) / this._accelScale) * SENSITIVITY;
+    let y = ((sy - this._bias.y) / this._accelScale) * SENSITIVITY;
     x = physics.applyDeadzone(x, DEAD_ZONE);
     y = physics.applyDeadzone(y, DEAD_ZONE);
     this._tilt.x = physics.clamp(x, -1, 1);
@@ -429,8 +455,12 @@ Page({
   },
 
   calibrate: function () {
-    if (!this._hasSensorData) {
+    if (this._sensorUnavailable) {
       toast('无重力感应器，无法游玩');
+      return;
+    }
+    if (!this._hasSensorData) {
+      toast('传感器检测中，请稍候');
       return;
     }
     this._bias = { x: this._rawTilt.x, y: this._rawTilt.y };
@@ -613,7 +643,8 @@ Page({
       tilt: this._getInput(),
       rawTilt: this._rawTilt,
       hasSensorData: this._hasSensorData,
-      inverted: this._invert === -1,
+      // _invert 默认为 -1（屏幕坐标系下的正常方向），只有切换为 1 时才是“已反转”
+      inverted: this._invert === 1,
       cell: this._board.cell,
       originX: this._board.originX,
       originY: this._board.originY

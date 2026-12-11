@@ -25,7 +25,7 @@ function drawBoard(ctx, view) {
     for (var x = 0; x < level.cols; x += 1) {
       var px = originX + x * cell;
       var py = originY + y * cell;
-      var isWall = level.grid[y][x] === '#';
+      var isWall = physics.isWall(level, x, y);
       ctx.fillStyle = isWall ? '#273449' : '#f7faff';
       roundRect(ctx, px + 0.5, py + 0.5, cell - 1, cell - 1, Math.min(5, cell * 0.16));
       ctx.fill();
