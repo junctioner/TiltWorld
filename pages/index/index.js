@@ -35,12 +35,14 @@ Page({
     sensorUnavailable: false,
     tiltText: '+0.00,-0.00',
     checkpointText: '0/0',
+    checkpointNotice: '',
     levelTabs: [],
     status: 'ready',
     overlayKicker: 'READY',
     overlayTitle: '倾斜手机开始',
     overlayDesc: '以当前姿态为水平，轻倾手机控制小球。',
     primaryText: '开始游戏',
+    primaryDisabled: false,
     invertLabel: '反转上下'
   },
 
@@ -52,7 +54,6 @@ Page({
     this._rawTilt = { x: 0, y: 0 };
     this._bias = { x: 0, y: 0 };
     this._tilt = { x: 0, y: 0 };
-    this._manual = { x: 0, y: 0 };
     this._invert = -1;
     this._hasSensorData = false;
     this._sensorUnavailable = false;
@@ -71,6 +72,7 @@ Page({
     this._lastInvertAt = 0;
     this._lastFrameAt = 0;
     this._lastFinishToast = 0;
+    this._noticeTimer = null;
 
     this.initLevel(0);
   },
@@ -89,12 +91,14 @@ Page({
   onHide: function () {
     this._stopSensors();
     this._clearSensorCheck();
+    this._clearNotice();
     this._stopLoop();
   },
 
   onUnload: function () {
     this._stopSensors();
     this._clearSensorCheck();
+    this._clearNotice();
     this._stopLoop();
   },
 
@@ -201,9 +205,9 @@ Page({
     };
     this._elapsed = 0;
     this._checkpointIndex = 0;
-    this._manual = { x: 0, y: 0 };
     this._tilt = { x: 0, y: 0 };
     this._lastFinishToast = 0;
+    this._clearNotice();
     this._computeBoardLayout();
     this._refreshLevelTabs();
 
@@ -232,11 +236,11 @@ Page({
     if (status === 'ready') {
       overlay = this._sensorUnavailable
         ? {
-            kicker: 'MANUAL',
-            title: '用方向键或拖动开始',
-            desc: '当前环境没有重力感应器。用下方方向键，或直接在棋盘上拖动控制小球。',
-            primaryText: '开始游戏',
-            action: 'start'
+            kicker: 'NO SENSOR',
+            title: '无法游玩',
+            desc: '此设备没有重力感应器，本游戏需要通过倾斜手机控制小球。请在支持加速度计的手机微信中打开。',
+            primaryText: '无法开始',
+            action: 'none'
           }
         : {
             kicker: 'READY',
@@ -260,18 +264,26 @@ Page({
     this._primaryAction = overlay.action;
     this.setData({
       status: status,
-      sensorText: this._sensorUnavailable ? '不可用（请用方向键）' : this._hasSensorData ? '已连接' : '检测中',
+      sensorText: this._sensorUnavailable ? '不可用（无法游玩）' : this._hasSensorData ? '已连接' : '检测中',
       sensorUnavailable: this._sensorUnavailable,
       overlayKicker: overlay.kicker,
       overlayTitle: overlay.title,
       overlayDesc: overlay.desc,
-      primaryText: overlay.primaryText
+      primaryText: overlay.primaryText,
+      primaryDisabled: overlay.action === 'none'
     });
   },
 
   startGame: function () {
+    if (this._sensorUnavailable) {
+      toast('无重力感应器，无法游玩');
+      return;
+    }
     if (!this._sensorStarted) {
       this._startSensors();
+    }
+    if (this._sensorUnavailable) {
+      return;
     }
     if (this._hasSensorData) {
       this._bias = { x: this._rawTilt.x, y: this._rawTilt.y };
@@ -354,6 +366,10 @@ Page({
       return;
     }
     this._sensorUnavailable = true;
+    if (this._status === 'running') {
+      this.initLevel(this._levelIndex);
+      return;
+    }
     this._setStatus(this._status);
   },
 
@@ -414,7 +430,7 @@ Page({
 
   calibrate: function () {
     if (!this._hasSensorData) {
-      toast('当前无重力感应器，请用方向键');
+      toast('无重力感应器，无法游玩');
       return;
     }
     this._bias = { x: this._rawTilt.x, y: this._rawTilt.y };
@@ -439,65 +455,32 @@ Page({
     this.initLevel(this._levelIndex);
   },
 
-  onPadStart: function (event) {
-    const x = Number(event.currentTarget.dataset.x) || 0;
-    const y = Number(event.currentTarget.dataset.y) || 0;
-    this._manual = { x: x, y: y };
-  },
-
-  onPadEnd: function () {
-    this._manual = { x: 0, y: 0 };
-  },
-
-  _canvasPoint: function (event) {
-    const touch = (event.touches && event.touches[0]) || (event.changedTouches && event.changedTouches[0]);
-    if (!touch || !this._layout) {
-      return null;
-    }
-    const rect = this._canvasRect || { left: 0, top: 0 };
-    const x = typeof touch.x === 'number' ? touch.x : (touch.clientX || 0) - rect.left;
-    const y = typeof touch.y === 'number' ? touch.y : (touch.clientY || 0) - rect.top;
-    return { x: x, y: y };
-  },
-
-  _updateManualFromPoint: function (event) {
-    const point = this._canvasPoint(event);
-    if (!point) {
-      return;
-    }
-    const dx = point.x - this._layout.width / 2;
-    const dy = point.y - this._layout.height / 2;
-    const len = Math.sqrt(dx * dx + dy * dy);
-    if (len < 10) {
-      this._manual = { x: 0, y: 0 };
-      return;
-    }
-    this._manual = {
-      x: physics.clamp(dx / len, -1, 1),
-      y: physics.clamp(dy / len, -1, 1)
+  _getInput: function () {
+    return {
+      x: physics.clamp(this._tilt.x, -1, 1),
+      y: physics.clamp(this._tilt.y * this._invert, -1, 1)
     };
   },
 
-  onCanvasTouchStart: function (event) {
-    this._updateManualFromPoint(event);
-  },
-
-  onCanvasTouchMove: function (event) {
-    this._updateManualFromPoint(event);
-  },
-
-  onCanvasTouchEnd: function () {
-    this._manual = { x: 0, y: 0 };
-  },
-
-  _getInput: function () {
-    let x = this._tilt.x;
-    let y = this._tilt.y * this._invert;
-    if (this._manual.x !== 0 || this._manual.y !== 0) {
-      x = this._manual.x;
-      y = this._manual.y;
+  _showNotice: function (text) {
+    if (this._noticeTimer !== null) {
+      clearTimeout(this._noticeTimer);
+      this._noticeTimer = null;
     }
-    return { x: physics.clamp(x, -1, 1), y: physics.clamp(y, -1, 1) };
+    const self = this;
+    this.setData({ checkpointNotice: text });
+    this._noticeTimer = setTimeout(function () {
+      self._noticeTimer = null;
+      self.setData({ checkpointNotice: '' });
+    }, 1100);
+  },
+
+  _clearNotice: function () {
+    if (this._noticeTimer !== null) {
+      clearTimeout(this._noticeTimer);
+      this._noticeTimer = null;
+    }
+    this.setData({ checkpointNotice: '' });
   },
 
   _checkProgress: function () {
@@ -511,7 +494,7 @@ Page({
         checkpointText: this._checkpointIndex + '/' + level.checkpoints.length
       });
       if (this._checkpointIndex < level.checkpoints.length) {
-        toast('检查点 +1');
+        this._showNotice('检查点 ' + this._checkpointIndex + '/' + level.checkpoints.length);
       }
     }
 
@@ -522,7 +505,7 @@ Page({
         const now = Date.now();
         if (now - this._lastFinishToast > 1200) {
           this._lastFinishToast = now;
-          toast('先经过检查点');
+          this._showNotice('先经过检查点');
         }
       }
     }
@@ -610,7 +593,7 @@ Page({
       };
       this.setData({
         timeText: formatTime(this._elapsed),
-        sensorText: this._sensorUnavailable ? '不可用（请用方向键）' : this._hasSensorData ? '已连接' : '检测中',
+        sensorText: this._sensorUnavailable ? '不可用（无法游玩）' : this._hasSensorData ? '已连接' : '检测中',
         tiltText: signed(input.x) + ',' + signed(input.y)
       });
     }

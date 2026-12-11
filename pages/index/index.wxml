@@ -48,28 +48,26 @@
   <view class="sensor-notice" wx:if="{{sensorUnavailable}}">
     <text class="sensor-notice-icon">!</text>
     <view class="sensor-notice-body">
-      <text class="sensor-notice-title">当前环境没有重力感应器</text>
-      <text class="sensor-notice-desc">无法用倾斜控制小球。请用下方方向键，或直接在棋盘上按住并拖动；玩法和关卡完全一样。</text>
+      <text class="sensor-notice-title">此设备没有重力感应器，无法游玩</text>
+      <text class="sensor-notice-desc">本游戏只能通过倾斜手机控制小球，不支持手动操作。请在支持加速度计的手机微信中打开。</text>
     </view>
   </view>
 
   <view class="canvas-wrap">
-    <canvas
-      type="2d"
-      id="gameCanvas"
-      class="game-canvas"
-      bindtouchstart="onCanvasTouchStart"
-      bindtouchmove="onCanvasTouchMove"
-      bindtouchend="onCanvasTouchEnd"
-      bindtouchcancel="onCanvasTouchEnd"
-    ></canvas>
+    <canvas type="2d" id="gameCanvas" class="game-canvas"></canvas>
+
+    <view class="checkpoint-notice" wx:if="{{checkpointNotice}}">{{checkpointNotice}}</view>
 
     <view class="overlay" wx:if="{{status !== 'running'}}">
       <view class="overlay-card">
         <text class="overlay-kicker">{{overlayKicker}}</text>
         <text class="overlay-title">{{overlayTitle}}</text>
         <text class="overlay-desc">{{overlayDesc}}</text>
-        <button class="primary-button" bindtap="handlePrimaryAction">{{primaryText}}</button>
+        <button
+          class="primary-button {{primaryDisabled ? 'primary-button-disabled' : ''}}"
+          disabled="{{primaryDisabled}}"
+          bindtap="handlePrimaryAction"
+        >{{primaryText}}</button>
       </view>
     </view>
   </view>
@@ -79,20 +77,11 @@
     <text class="tip-text">{{hint}}</text>
   </view>
 
-  <view class="control-row">
-    <view class="dpad">
-      <button class="pad-btn pad-up" data-x="0" data-y="-1" bindtouchstart="onPadStart" bindtouchend="onPadEnd" bindtouchcancel="onPadEnd">↑</button>
-      <button class="pad-btn pad-left" data-x="-1" data-y="0" bindtouchstart="onPadStart" bindtouchend="onPadEnd" bindtouchcancel="onPadEnd">←</button>
-      <button class="pad-btn pad-down" data-x="0" data-y="1" bindtouchstart="onPadStart" bindtouchend="onPadEnd" bindtouchcancel="onPadEnd">↓</button>
-      <button class="pad-btn pad-right" data-x="1" data-y="0" bindtouchstart="onPadStart" bindtouchend="onPadEnd" bindtouchcancel="onPadEnd">→</button>
-    </view>
-
-    <view class="side-actions">
-      <button class="action-btn" bindtap="calibrate">校准水平</button>
-      <button class="action-btn" bindtap="toggleInvert">{{invertLabel}}</button>
+  <view class="control-row {{sensorUnavailable ? 'control-row-disabled' : ''}}">
+    <view class="side-actions side-actions-wide">
+      <button class="action-btn" bindtap="calibrate" disabled="{{sensorUnavailable}}">校准水平</button>
+      <button class="action-btn" bindtap="toggleInvert" disabled="{{sensorUnavailable}}">{{invertLabel}}</button>
       <button class="action-btn" bindtap="restart">重新开始</button>
     </view>
   </view>
-
-  <text class="fallback-note">无重力传感器时，可拖动棋盘或用方向键控制</text>
 </view>

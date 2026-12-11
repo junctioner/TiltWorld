@@ -49,12 +49,13 @@ function canOccupy(level, px, py, radius) {
 }
 
 function stepBall(level, ball, input, dt) {
-  // 倾斜幅度决定加速度与速度上限：倾角越大，小球加速越快、最高速度越高
+  // 倾角越大加速越快、最高速越高；平方映射让快慢差异更明显
   var tilt = Math.sqrt(input.x * input.x + input.y * input.y);
   if (tilt > 1) tilt = 1;
-  var accel = 18;
+  var tiltSq = tilt * tilt;
+  var accel = 10 + 20 * tiltSq;
   var damping = 3;
-  var maxSpeed = 0.9 + 5.3 * tilt;
+  var maxSpeed = 0.6 + 6.4 * tiltSq;
   var restitution = 0.18;
 
   var vx = ball.vx + input.x * accel * dt;
