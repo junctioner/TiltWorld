@@ -3,11 +3,30 @@ var physics = require('../../utils/physics.js');
 var renderer = require('../../utils/renderer.js');
 
 var STORAGE_KEY = 'tiltBallProgressV1';
-var SENSITIVITY = 1.1;
+var SETTINGS_KEY = 'tiltBallSettingsV1';
+// 灵敏度：默认值与玩家可调范围
+var SENSITIVITY_DEFAULT = 1.1;
+var SENSITIVITY_MIN = 0.5;
+var SENSITIVITY_MAX = 2.0;
+var SENSITIVITY_STEP = 0.1;
 var DEAD_ZONE = 0.03;
 var CHECKPOINT_RADIUS = 0.42;
 // 低通滤波系数（0~1）：越小越平滑但响应越慢，越大越灵敏但越容易抖
 var SMOOTHING = 0.25;
+
+function normalizeSensitivity(value) {
+  var n = Number(value);
+  if (!isFinite(n)) {
+    return SENSITIVITY_DEFAULT;
+  }
+  n = Math.min(SENSITIVITY_MAX, Math.max(SENSITIVITY_MIN, n));
+  // 对齐到步长，避免浮点误差（如 1.2000000000000002）
+  return Number((Math.round(n / SENSITIVITY_STEP) * SENSITIVITY_STEP).toFixed(2));
+}
+
+function formatSensitivity(value) {
+  return value.toFixed(1) + 'x';
+}
 
 function formatTime(seconds) {
   if (!isFinite(seconds) || seconds < 0) {
@@ -53,12 +72,22 @@ Page({
     overlayDesc: '以当前姿态为水平，轻倾手机控制小球。',
     primaryText: '开始游戏',
     primaryDisabled: false,
-    invertLabel: '反转上下'
+    invertLabel: '反转上下',
+    sensitivity: SENSITIVITY_DEFAULT,
+    sensitivityText: formatSensitivity(SENSITIVITY_DEFAULT),
+    sensitivityMin: SENSITIVITY_MIN,
+    sensitivityMax: SENSITIVITY_MAX,
+    sensitivityStep: SENSITIVITY_STEP
   },
 
   onLoad: function () {
     this._levels = levelsModule.prepareLevels();
     this._progress = this._loadProgress();
+    this._sensitivity = this._loadSensitivity();
+    this.setData({
+      sensitivity: this._sensitivity,
+      sensitivityText: formatSensitivity(this._sensitivity)
+    });
     this._onAccel = this.handleAccelerometer.bind(this);
 
     this._rawTilt = { x: 0, y: 0 };
@@ -134,6 +163,47 @@ Page({
     try {
       wx.setStorageSync(STORAGE_KEY, this._progress);
     } catch (_) {}
+  },
+
+  _loadSensitivity: function () {
+    try {
+      const saved = wx.getStorageSync(SETTINGS_KEY);
+      if (saved && typeof saved === 'object' && saved.sensitivity !== undefined) {
+        return normalizeSensitivity(saved.sensitivity);
+      }
+    } catch (_) {}
+    return SENSITIVITY_DEFAULT;
+  },
+
+  _saveSensitivity: function () {
+    try {
+      wx.setStorageSync(SETTINGS_KEY, { sensitivity: this._sensitivity });
+    } catch (_) {}
+  },
+
+  _applySensitivity: function (value) {
+    this._sensitivity = normalizeSensitivity(value);
+    this.setData({
+      sensitivity: this._sensitivity,
+      sensitivityText: formatSensitivity(this._sensitivity)
+    });
+  },
+
+  // 拖动过程中实时生效，方便边玩边调
+  onSensitivityChanging: function (event) {
+    this._applySensitivity(event.detail.value);
+  },
+
+  // 松手后保存到本地
+  onSensitivityChange: function (event) {
+    this._applySensitivity(event.detail.value);
+    this._saveSensitivity();
+  },
+
+  resetSensitivity: function () {
+    this._applySensitivity(SENSITIVITY_DEFAULT);
+    this._saveSensitivity();
+    toast('灵敏度已恢复默认');
   },
 
   _initCanvas: function () {
@@ -446,8 +516,8 @@ Page({
       this._pendingCalibrate = false;
     }
 
-    let x = ((sx - this._bias.x) / this._accelScale) * SENSITIVITY;
-    let y = ((sy - this._bias.y) / this._accelScale) * SENSITIVITY;
+    let x = ((sx - this._bias.x) / this._accelScale) * this._sensitivity;
+    let y = ((sy - this._bias.y) / this._accelScale) * this._sensitivity;
     x = physics.applyDeadzone(x, DEAD_ZONE);
     y = physics.applyDeadzone(y, DEAD_ZONE);
     this._tilt.x = physics.clamp(x, -1, 1);

@@ -77,6 +77,32 @@
     <text class="tip-text">{{hint}}</text>
   </view>
 
+  <view class="sensitivity-panel {{sensorUnavailable ? 'sensitivity-panel-disabled' : ''}}">
+    <view class="sensitivity-head">
+      <text class="sensitivity-label">灵敏度</text>
+      <text class="sensitivity-value">{{sensitivityText}}</text>
+      <text class="sensitivity-reset" bindtap="resetSensitivity" wx:if="{{!sensorUnavailable}}">恢复默认</text>
+    </view>
+    <view class="sensitivity-body">
+      <text class="sensitivity-end">慢</text>
+      <slider
+        class="sensitivity-slider"
+        min="{{sensitivityMin}}"
+        max="{{sensitivityMax}}"
+        step="{{sensitivityStep}}"
+        value="{{sensitivity}}"
+        activeColor="#2563eb"
+        backgroundColor="#e2e8f0"
+        block-size="22"
+        block-color="#2563eb"
+        disabled="{{sensorUnavailable}}"
+        bindchanging="onSensitivityChanging"
+        bindchange="onSensitivityChange"
+      />
+      <text class="sensitivity-end">快</text>
+    </view>
+  </view>
+
   <view class="control-row {{sensorUnavailable ? 'control-row-disabled' : ''}}">
     <view class="side-actions side-actions-wide">
       <button class="action-btn" bindtap="calibrate" disabled="{{sensorUnavailable}}">校准水平</button>
