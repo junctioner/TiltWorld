@@ -304,6 +304,57 @@
   color: #475569;
 }
 
+.sensitivity-panel {
+  margin-top: 20rpx;
+  padding: 18rpx 24rpx 10rpx;
+  border-radius: 18rpx;
+  background: #ffffff;
+  border: 2rpx solid #e7ecf3;
+}
+
+.sensitivity-head {
+  display: flex;
+  align-items: baseline;
+}
+
+.sensitivity-label {
+  font-size: 24rpx;
+  color: #475569;
+}
+
+.sensitivity-value {
+  margin-left: 12rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.sensitivity-reset {
+  margin-left: auto;
+  font-size: 22rpx;
+  color: #2563eb;
+}
+
+.sensitivity-body {
+  display: flex;
+  align-items: center;
+}
+
+.sensitivity-end {
+  font-size: 22rpx;
+  color: #94a3b8;
+}
+
+.sensitivity-slider {
+  flex: 1;
+  margin: 10rpx 20rpx;
+}
+
+.sensitivity-panel-disabled .sensitivity-value,
+.sensitivity-panel-disabled .sensitivity-label {
+  color: #94a3b8;
+}
+
 .control-row {
   display: flex;
   align-items: center;
